@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Patch upstream tvb_library before wheel build.
+"""Verify and patch upstream tvb_library before wheel build.
 
-1. Replaces -march=native in CMakeLists.txt with portable SSE4.2 on x86_64/AMD64
-   (and baseline flags on ARM64) so built wheels do not SIGILL on older CPUs.
+1. Verifies CMakeLists.txt builds the `_cpp` extension with upstream's portable
+   multi-ISA configuration (`TVB_CPP_NATIVE_ARCH` gated off for non-editable
+   builds and `TVB_CPP_MULTI_ISA` enabled for runtime-dispatched SSE4.2/AVX2
+   on x86_64).
 2. Applies a PEP 440 version suffix (or explicit tag version) in pyproject.toml
    so built wheels never collide with or get shadowed by PyPI's tvb-library==3.0.0a1.
 3. With --cp311-only, switches an already-patched checkout from cp312-abi3 to
-   non-stable-ABI cp311-cp311 so Python 3.11 wheels also bundle _cpp_hybrid.
+   non-stable-ABI cp311-cp311 so Python 3.11 wheels also bundle `_cpp`.
 """
 
 from __future__ import annotations
@@ -17,21 +19,17 @@ import re
 from pathlib import Path
 
 
-def patch_cmake_isa(cmake_path: Path) -> None:
+def verify_cmake_portable_isa(cmake_path: Path) -> None:
     text = cmake_path.read_text(encoding="utf-8")
-    target = "target_compile_options(_cpp_hybrid PRIVATE -march=native)"
-    replacement = (
-        'if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")\n'
-        "        target_compile_options(_cpp_hybrid PRIVATE -msse4.2)\n"
-        "      endif()"
-    )
-    count = text.count(target)
-    if count != 2:
+    if not re.search(r"nanobind_add_module\(\s*_cpp\b", text):
+        raise RuntimeError(f"Expected nanobind _cpp module target in {cmake_path}")
+    if "option(TVB_CPP_NATIVE_ARCH" not in text or 'SKBUILD_STATE STREQUAL "editable"' not in text:
         raise RuntimeError(
-            f"Expected 2 occurrences of {target!r} in {cmake_path}, found {count}"
+            f"Expected TVB_CPP_NATIVE_ARCH gated on SKBUILD_STATE=editable in {cmake_path}"
         )
-    cmake_path.write_text(text.replace(target, replacement), encoding="utf-8")
-    print(f"Patched {count} -march=native entries in {cmake_path} -> -msse4.2 (x86_64/AMD64)")
+    if "option(TVB_CPP_MULTI_ISA" not in text:
+        raise RuntimeError(f"Expected TVB_CPP_MULTI_ISA option in {cmake_path}")
+    print(f"Verified portable multi-ISA _cpp configuration in {cmake_path}")
 
 
 def patch_pyproject_version(pyproject_path: Path, suffix: str, explicit_version: str) -> str:
@@ -81,7 +79,9 @@ def patch_for_cp311(tvb_library_dir: Path) -> None:
     pyproject_text = pyproject_text.replace(py_api_target, '# py-api disabled for cp311-cp311 build', 1)
     pyproject_path.write_text(pyproject_text, encoding="utf-8")
 
-    dfungen_path = tvb_library_dir / "tvb" / "simulator" / "backend" / "cpp_hybrid" / "dfungen.py"
+    dfungen_path = tvb_library_dir / "tvb" / "simulator" / "backend" / "cpp" / "dfungen.py"
+    if not dfungen_path.is_file():
+        raise RuntimeError(f"Expected dfungen.py at {dfungen_path}")
     dfungen_text = dfungen_path.read_text(encoding="utf-8")
     fstring_target = '{" from the supported set" if args.only_supported else ""}'
     if fstring_target in dfungen_text:
@@ -107,7 +107,7 @@ def main() -> None:
         patch_for_cp311(args.tvb_library_dir)
         return
 
-    patch_cmake_isa(args.tvb_library_dir / "CMakeLists.txt")
+    verify_cmake_portable_isa(args.tvb_library_dir / "CMakeLists.txt")
     new_version = patch_pyproject_version(
         args.tvb_library_dir / "pyproject.toml",
         suffix=args.version_suffix,
