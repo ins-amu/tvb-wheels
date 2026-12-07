@@ -7,12 +7,12 @@ on:
         description: "Upstream the-virtual-brain/tvb-root ref (commit, branch, or tag)"
         required: false
         type: string
-        default: "fb733b1cda19f9c62f56ea060827b91728258ba5"
+        default: "6ab8236677f4912167ead6cc76b2cd70143cc7fa"
       version_suffix:
         description: "PEP 440 suffix appended to upstream version (avoids PyPI shadowing)"
         required: false
         type: string
-        default: ".post7"
+        default: ".post9"
       release_tag:
         description: "GitHub Release tag (defaults to v<resolved_version>)"
         required: false
@@ -23,11 +23,11 @@ on:
       ref:
         description: "Upstream the-virtual-brain/tvb-root ref (commit, branch, or tag)"
         required: false
-        default: "fb733b1cda19f9c62f56ea060827b91728258ba5"
+        default: "6ab8236677f4912167ead6cc76b2cd70143cc7fa"
       version_suffix:
         description: "PEP 440 suffix appended to upstream version (avoids PyPI shadowing)"
         required: false
-        default: ".post7"
+        default: ".post9"
       release_tag:
         description: "GitHub Release tag (defaults to v<resolved_version>)"
         required: false
@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: the-virtual-brain/tvb-root
-          ref: ${{ inputs.ref || 'fb733b1cda19f9c62f56ea060827b91728258ba5' }}
+          ref: ${{ inputs.ref || '6ab8236677f4912167ead6cc76b2cd70143cc7fa' }}
           path: upstream
           submodules: true
 
@@ -77,19 +77,14 @@ jobs:
           fi
           python scripts/patch_upstream.py \
             --tvb-library-dir upstream/tvb_library \
-            --version-suffix "${{ inputs.version_suffix || '.post7' }}" \
+            --version-suffix "${{ inputs.version_suffix || '.post9' }}" \
             --explicit-version "$EXPLICIT_VERSION"
           git -C upstream diff tvb_library/CMakeLists.txt tvb_library/pyproject.toml
 
-      - name: Configure pip constraints and deployment target for macOS x86_64
+      - name: Configure deployment target for macOS x86_64
         if: matrix.os == 'macos-15-intel'
         shell: bash
         run: |
-          cat > "$RUNNER_TEMP/intel-mac-constraints.txt" <<'EOF'
-          numba<0.63
-          llvmlite<0.46
-          EOF
-          echo "PIP_CONSTRAINT=$RUNNER_TEMP/intel-mac-constraints.txt" >> "$GITHUB_ENV"
           echo "CIBW_ENVIRONMENT_MACOS=MACOSX_DEPLOYMENT_TARGET=10.15" >> "$GITHUB_ENV"
 
       - name: Build cp312-abi3 wheels with cibuildwheel (CPython >= 3.12)
@@ -102,7 +97,7 @@ jobs:
           CIBW_BUILD: "cp312-*"
           CIBW_SKIP: "*i686 *win32 *musl* *universal2"
           CIBW_TEST_COMMAND: >-
-            python -c "import tvb.simulator.backend.cpp; import tvb.simulator.backend.cpp._cpp as m; print(m.__file__, m.active_isa()); assert m.__file__.endswith(('.so', '.pyd')); assert m.cpp_executor_supported() is True; assert len(m.generic_model_table()) == 27; assert len(m.ir.list_models()) == 30"
+            python -c "import tvb.simulator.backend.cpp; import tvb.simulator.backend.cpp._cpp as m; print(m.__file__, m.active_isa()); assert m.__file__.endswith(('.so', '.pyd')); assert m.cpp_executor_supported() is True; assert len(m.generic_model_table()) == 27; assert len(m.ir.list_models()) == 30; import sys; assert 'numba' not in sys.modules"
 
       - name: Patch upstream for cp311-cp311 build (non-abi3)
         shell: bash
@@ -120,7 +115,7 @@ jobs:
           CIBW_BUILD: "cp311-*"
           CIBW_SKIP: "*i686 *win32 *musl* *universal2"
           CIBW_TEST_COMMAND: >-
-            python -c "import tvb.simulator.backend.cpp; import tvb.simulator.backend.cpp._cpp as m; print(m.__file__, m.active_isa()); assert m.__file__.endswith(('.so', '.pyd')); assert m.cpp_executor_supported() is True; assert len(m.generic_model_table()) == 27; assert len(m.ir.list_models()) == 30"
+            python -c "import tvb.simulator.backend.cpp; import tvb.simulator.backend.cpp._cpp as m; print(m.__file__, m.active_isa()); assert m.__file__.endswith(('.so', '.pyd')); assert m.cpp_executor_supported() is True; assert len(m.generic_model_table()) == 27; assert len(m.ir.list_models()) == 30; import sys; assert 'numba' not in sys.modules"
 
       - name: Upload wheel artifacts
         uses: actions/upload-artifact@v4
