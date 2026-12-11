@@ -1,4 +1,4 @@
-name: Nightly sync with upstream tvbkh
+name: Nightly sync with upstream master
 
 on:
   schedule:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   check:
-    name: Check upstream tvbkh branch
+    name: Check upstream master branch
     runs-on: ubuntu-latest
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
@@ -21,7 +21,7 @@ jobs:
       release_tag: ${{ steps.check.outputs.release_tag }}
 
     steps:
-      - name: Compare tvbkh HEAD against latest published release
+      - name: Compare master HEAD against latest published release
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,7 +48,7 @@ jobs:
               with urllib.request.urlopen(req) as resp:
                   return json.loads(resp.read().decode("utf-8"))
 
-          branch = gh_json("repos/the-virtual-brain/tvb-root/branches/tvbkh")
+          branch = gh_json("repos/the-virtual-brain/tvb-root/branches/master")
           latest_sha = branch["commit"]["sha"]
 
           releases = [
@@ -68,7 +68,7 @@ jobs:
                   if m_sha:
                       last_sha = m_sha.group(1)
 
-          print(f"Latest tvbkh SHA: {latest_sha}", file=sys.stderr)
+          print(f"Latest master SHA: {latest_sha}", file=sys.stderr)
           print(f"Last built SHA:   {last_sha or '<none>'}", file=sys.stderr)
 
           if last_sha == latest_sha:
@@ -82,7 +82,7 @@ jobs:
                       f"repos/the-virtual-brain/tvb-root/compare/{last_sha}...{latest_sha}"
                   )
                   changed_files = [f["filename"] for f in cmp_data.get("files", [])]
-                  if changed_files and not any(f.startswith("tvb_library/") for f in changed_files):
+                  if "files" in cmp_data and not any(f.startswith("tvb_library/") for f in changed_files):
                       print("No files under tvb_library/ changed; skipping build.", file=sys.stderr)
                       print("should_build=false")
                       raise SystemExit(0)

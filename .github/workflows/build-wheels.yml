@@ -7,12 +7,12 @@ on:
         description: "Upstream the-virtual-brain/tvb-root ref (commit, branch, or tag)"
         required: false
         type: string
-        default: "6ab8236677f4912167ead6cc76b2cd70143cc7fa"
+        default: "ff4aa9efd54278394ab70d416a7b9f1ecc835b09"
       version_suffix:
         description: "PEP 440 suffix appended to upstream version (avoids PyPI shadowing)"
         required: false
         type: string
-        default: ".post9"
+        default: ".post12"
       release_tag:
         description: "GitHub Release tag (defaults to v<resolved_version>)"
         required: false
@@ -23,11 +23,11 @@ on:
       ref:
         description: "Upstream the-virtual-brain/tvb-root ref (commit, branch, or tag)"
         required: false
-        default: "6ab8236677f4912167ead6cc76b2cd70143cc7fa"
+        default: "ff4aa9efd54278394ab70d416a7b9f1ecc835b09"
       version_suffix:
         description: "PEP 440 suffix appended to upstream version (avoids PyPI shadowing)"
         required: false
-        default: ".post9"
+        default: ".post12"
       release_tag:
         description: "GitHub Release tag (defaults to v<resolved_version>)"
         required: false
@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: the-virtual-brain/tvb-root
-          ref: ${{ inputs.ref || '6ab8236677f4912167ead6cc76b2cd70143cc7fa' }}
+          ref: ${{ inputs.ref || 'ff4aa9efd54278394ab70d416a7b9f1ecc835b09' }}
           path: upstream
           submodules: true
 
@@ -77,7 +77,7 @@ jobs:
           fi
           python scripts/patch_upstream.py \
             --tvb-library-dir upstream/tvb_library \
-            --version-suffix "${{ inputs.version_suffix || '.post9' }}" \
+            --version-suffix "${{ inputs.version_suffix || '.post12' }}" \
             --explicit-version "$EXPLICIT_VERSION"
           git -C upstream diff tvb_library/CMakeLists.txt tvb_library/pyproject.toml
 
@@ -161,7 +161,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
-          UPSTREAM_REF: ${{ inputs.ref || 'fb733b1cda19f9c62f56ea060827b91728258ba5' }}
+          UPSTREAM_REF: ${{ inputs.ref || 'ff4aa9efd54278394ab70d416a7b9f1ecc835b09' }}
         run: |
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/*.whl release-assets/SHA256SUMS \
