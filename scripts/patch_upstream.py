@@ -61,23 +61,37 @@ def patch_for_cp311(tvb_library_dir: Path) -> None:
     cmake_text = cmake_path.read_text(encoding="utf-8")
 
     guard_target = "if(Python_VERSION VERSION_LESS 3.12)"
-    if guard_target not in cmake_text:
-        raise RuntimeError(f"Expected {guard_target!r} in {cmake_path}")
-    cmake_text = cmake_text.replace(guard_target, "if(Python_VERSION VERSION_LESS 3.11)", 1)
+    if "if(Python_VERSION VERSION_LESS 3.11)" in cmake_text:
+        print(
+            f"Upstream {cmake_path} already supports Python >= 3.11 natively; "
+            "skipping CMake/pyproject cp311 patch"
+        )
+    elif guard_target in cmake_text:
+        cmake_text = cmake_text.replace(guard_target, "if(Python_VERSION VERSION_LESS 3.11)", 1)
 
-    abi_target = "STABLE_ABI NB_STATIC LTO NOMINSIZE"
-    if abi_target not in cmake_text:
-        raise RuntimeError(f"Expected {abi_target!r} in {cmake_path}")
-    cmake_text = cmake_text.replace(abi_target, "NB_STATIC LTO NOMINSIZE", 1)
-    cmake_path.write_text(cmake_text, encoding="utf-8")
+        for abi_target in ("STABLE_ABI NB_STATIC LTO NOMINSIZE", "STABLE_ABI NB_STATIC NOMINSIZE"):
+            if abi_target in cmake_text:
+                cmake_text = cmake_text.replace(
+                    abi_target, abi_target.replace("STABLE_ABI ", "", 1), 1
+                )
+                break
+        else:
+            raise RuntimeError(f"Expected STABLE_ABI nanobind_add_module flags in {cmake_path}")
+        cmake_path.write_text(cmake_text, encoding="utf-8")
 
-    pyproject_path = tvb_library_dir / "pyproject.toml"
-    pyproject_text = pyproject_path.read_text(encoding="utf-8")
-    py_api_target = 'py-api = "cp312"'
-    if py_api_target not in pyproject_text:
-        raise RuntimeError(f"Expected {py_api_target!r} in {pyproject_path}")
-    pyproject_text = pyproject_text.replace(py_api_target, '# py-api disabled for cp311-cp311 build', 1)
-    pyproject_path.write_text(pyproject_text, encoding="utf-8")
+        pyproject_path = tvb_library_dir / "pyproject.toml"
+        pyproject_text = pyproject_path.read_text(encoding="utf-8")
+        py_api_target = 'py-api = "cp312"'
+        if py_api_target not in pyproject_text:
+            raise RuntimeError(f"Expected {py_api_target!r} in {pyproject_path}")
+        pyproject_text = pyproject_text.replace(
+            py_api_target, "# py-api disabled for cp311-cp311 build", 1
+        )
+        pyproject_path.write_text(pyproject_text, encoding="utf-8")
+    else:
+        raise RuntimeError(
+            f"Expected {guard_target!r} or 'if(Python_VERSION VERSION_LESS 3.11)' in {cmake_path}"
+        )
 
     dfungen_path = tvb_library_dir / "tvb" / "simulator" / "backend" / "cpp" / "dfungen.py"
     if not dfungen_path.is_file():
@@ -92,7 +106,7 @@ def patch_for_cp311(tvb_library_dir: Path) -> None:
         )
         dfungen_path.write_text(dfungen_text, encoding="utf-8")
 
-    print(f"Patched {tvb_library_dir} for non-abi3 cp311-cp311 build")
+    print(f"Prepared {tvb_library_dir} for non-abi3 cp311-cp311 build")
 
 
 def main() -> None:

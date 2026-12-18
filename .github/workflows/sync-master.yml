@@ -58,15 +58,17 @@ jobs:
 
           last_sha = ""
           max_post = 0
+          best_post_for_sha = -1
           for rel in releases:
               tag = rel.get("tag_name", "")
               m_post = re.search(r"\.post(\d+)$", tag)
-              if m_post:
-                  max_post = max(max_post, int(m_post.group(1)))
-              if not last_sha:
-                  m_sha = re.search(r"tvb-root@([0-9a-f]{40})", rel.get("body") or "")
-                  if m_sha:
-                      last_sha = m_sha.group(1)
+              post_num = int(m_post.group(1)) if m_post else -1
+              if post_num > max_post:
+                  max_post = post_num
+              m_sha = re.search(r"tvb-root@([0-9a-f]{40})", rel.get("body") or "")
+              if m_sha and post_num > best_post_for_sha:
+                  best_post_for_sha = post_num
+                  last_sha = m_sha.group(1)
 
           print(f"Latest master SHA: {latest_sha}", file=sys.stderr)
           print(f"Last built SHA:   {last_sha or '<none>'}", file=sys.stderr)
